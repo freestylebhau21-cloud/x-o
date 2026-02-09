@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cross Zero – Color Fixed</title>
+
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:Poppins,sans-serif}
+
+body{
+  background:linear-gradient(135deg,#1f1c2c,#928dab);
+  color:#fff;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  align-items:center;
+  height:100vh;
+}
+
+h1{margin-bottom:10px;text-shadow:0 0 10px #fff}
+
+.grid{
+  display:grid;
+  grid-template-columns:repeat(3,90px);
+  grid-template-rows:repeat(3,90px);
+  gap:8px;
+  margin:18px 0;
+}
+
+.cell{
+  background:rgba(255,255,255,0.15);
+  border-radius:14px;
+  font-size:42px;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  cursor:pointer;
+  transition:0.25s;
+}
+
+/* 🔴 X WIN */
+.cell.win-x{
+  background:linear-gradient(135deg,#ff1e1e,#ff6b6b);
+  box-shadow:0 0 25px #ff1e1e,0 0 45px #ff6b6b;
+}
+
+/* 🔵 O WIN */
+.cell.win-o{
+  background:linear-gradient(135deg,#00f2ff,#00b7ff);
+  box-shadow:0 0 25px #00f2ff,0 0 45px #00b7ff;
+}
+
+button{
+  margin:6px;
+  padding:12px 24px;
+  border:none;
+  border-radius:14px;
+  background:linear-gradient(135deg,#ff6a00,#ee0979);
+  color:white;
+  font-size:16px;
+  cursor:pointer;
+}
+
+#scores{
+  margin-top:10px;
+  font-size:20px;
+  font-weight:bold;
+}
+
+#turn{
+  margin-top:6px;
+  font-size:18px;
+}
+
+#reset{display:none}
+</style>
+</head>
+
+<body>
+
+<h1>❌⭕ Cross Zero</h1>
+
+<div id="menu">
+  <button onclick="startGame('friend')">👫 Friend</button>
+  <button onclick="showLevels()">🤖 AI</button>
+</div>
+
+<div id="levels" style="display:none">
+  <button onclick="startGame('medium')">🙂 Medium AI</button>
+  <button onclick="startGame('hard')">😈 Hard AI</button>
+</div>
+
+<div class="grid" id="grid" style="display:none">
+  <div class="cell" data-i="0"></div>
+  <div class="cell" data-i="1"></div>
+  <div class="cell" data-i="2"></div>
+  <div class="cell" data-i="3"></div>
+  <div class="cell" data-i="4"></div>
+  <div class="cell" data-i="5"></div>
+  <div class="cell" data-i="6"></div>
+  <div class="cell" data-i="7"></div>
+  <div class="cell" data-i="8"></div>
+</div>
+
+<div id="turn"></div>
+
+<div id="scores">
+  YOU 🫵🏻: <span id="x">0</span> |
+  Draw: <span id="d">0</span> |
+  AI / O: <span id="o">0</span>
+</div>
+
+<button id="reset" onclick="restart()">New Game</button>
+
+<script>
+const cells = document.querySelectorAll(".cell");
+const xEl = document.getElementById("x");
+const oEl = document.getElementById("o");
+const dEl = document.getElementById("d");
+
+let board, current, mode, gameOver=false;
+let x=0,o=0,d=0;
+
+const WIN_COMBOS = [
+  [0,1,2],[3,4,5],[6,7,8],
+  [0,3,6],[1,4,7],[2,5,8],
+  [0,4,8],[2,4,6]
+];
+
+function showLevels(){
+  menu.style.display="none";
+  levels.style.display="block";
+}
+
+function startGame(m){
+  mode=m;
+  board=["","","","","","","","",""];
+  current="X";
+  gameOver=false;
+
+  cells.forEach(c=>{
+    c.textContent="";
+    c.classList.remove("win-x","win-o");
+  });
+
+  menu.style.display="none";
+  levels.style.display="none";
+  grid.style.display="grid";
+  reset.style.display="none";
+
+  updateTurn();
+}
+
+function updateTurn(){
+  turn.innerText = current==="X" ? "Your Turn 🫵🏻" : "AI Turn 🤖";
+}
+
+cells.forEach(c=>{
+  c.onclick=()=>{
+    const i=c.dataset.i;
+    if(board[i]||gameOver)return;
+
+    makeMove(i,current);
+
+    if(!gameOver && mode!=="friend" && current==="O"){
+      aiMove();
+    }
+  };
+});
+
+function makeMove(i,p){
+  board[i]=p;
+  cells[i].textContent=p;
+
+  const win = checkWin();
+  if(win) finish(win);
+  else{
+    current = current==="X"?"O":"X";
+    updateTurn();
+  }
+}
+
+function checkWin(){
+  for(const combo of WIN_COMBOS){
+    const [a,b,c]=combo;
+    if(board[a] && board[a]===board[b] && board[a]===board[c]){
+      return {player:board[a], combo};
+    }
+  }
+  if(board.every(v=>v)) return {player:"draw"};
+  return null;
+}
+
+function finish(res){
+  gameOver=true;
+
+  if(res.player==="X"){x++;xEl.textContent=x}
+  else if(res.player==="O"){o++;oEl.textContent=o}
+  else{d++;dEl.textContent=d}
+
+  // 🔥 CLEAN COLOR APPLY
+  if(res.player==="X" || res.player==="O"){
+    res.combo.forEach(i=>{
+      cells[i].classList.add(res.player==="X"?"win-x":"win-o");
+    });
+  }
+
+  reset.style.display="inline-block";
+}
+
+function aiMove(){
+  if(mode==="medium"){
+    Math.random()<0.7 ? bestMove() : randomMove();
+  }else{
+    bestMove();
+  }
+}
+
+function randomMove(){
+  const e=board.map((v,i)=>v===""?i:null).filter(v=>v!==null);
+  makeMove(e[Math.floor(Math.random()*e.length)],"O");
+}
+
+function bestMove(){
+  let best=-Infinity,move;
+  board.forEach((v,i)=>{
+    if(v===""){
+      board[i]="O";
+      let score=minimax(board,0,false);
+      board[i]="";
+      if(score>best){best=score;move=i;}
+    }
+  });
+  makeMove(move,"O");
+}
+
+function minimax(b,d,isMax){
+  const r=checkWin();
+  if(r?.player==="O") return 10-d;
+  if(r?.player==="X") return d-10;
+  if(r?.player==="draw") return 0;
+
+  if(isMax){
+    let best=-Infinity;
+    b.forEach((v,i)=>{
+      if(v===""){
+        b[i]="O";
+        best=Math.max(best,minimax(b,d+1,false));
+        b[i]="";
+      }
+    });
+    return best;
+  }else{
+    let best=Infinity;
+    b.forEach((v,i)=>{
+      if(v===""){
+        b[i]="X";
+        best=Math.min(best,minimax(b,d+1,true));
+        b[i]="";
+      }
+    });
+    return best;
+  }
+}
+
+function restart(){
+  startGame(mode);
+}
+</script>
+
+</body>
+</html>
